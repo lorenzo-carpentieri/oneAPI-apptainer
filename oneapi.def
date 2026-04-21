@@ -1,0 +1,47 @@
+Bootstrap: docker
+From: ubuntu:22.04
+
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        wget \
+        curl \
+        ca-certificates \
+        cmake \
+        pkg-config \
+        build-essential
+    rm -rf /var/lib/apt/lists/*
+
+    cd /tmp
+
+    # Install Intel oneAPI Base Toolkit
+    wget https://registrationcenter-download.intel.com/akdlm/IRC_NAS/99f4837a-25b7-425d-a897-60af022676ea/intel-oneapi-base-toolkit-2025.3.2.21_offline.sh
+    chmod +x intel-oneapi-base-toolkit-2025.3.2.21_offline.sh
+    ./intel-oneapi-base-toolkit-2025.3.2.21_offline.sh -a --silent --eula accept
+    rm -f intel-oneapi-base-toolkit-2025.3.2.21_offline.sh
+
+    # Install oneAPI UR HIP adapter
+    curl -L -O "https://github.com/unisa-hpc/oneapi-plugins/releases/download/v2025.3/oneapi-ur-hip-linux-x86_64-2025.3.sh"
+    echo "ea329614f5516d6b69157480550a7f1aa965741660a3cf71e9e1d8b3af153ebc  oneapi-ur-hip-linux-x86_64-2025.3.sh" | sha256sum -c -
+    chmod +x oneapi-ur-hip-linux-x86_64-2025.3.sh
+    ./oneapi-ur-hip-linux-x86_64-2025.3.sh --oneapi-root /opt/intel/oneapi
+    rm -f oneapi-ur-hip-linux-x86_64-2025.3.sh
+
+%environment
+    export LC_ALL=C
+    export LANG=C
+    . /opt/intel/oneapi/setvars.sh >/dev/null 2>&1 || true
+
+%runscript
+    . /opt/intel/oneapi/setvars.sh >/dev/null 2>&1 || true
+    exec "$@"
+
+%test
+    test -f /opt/intel/oneapi/setvars.sh
+    . /opt/intel/oneapi/setvars.sh >/dev/null 2>&1 || true
+    cmake --version
+    pkg-config --version
+    sycl-ls --verbose || true
